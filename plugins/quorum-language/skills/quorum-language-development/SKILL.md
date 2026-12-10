@@ -63,9 +63,18 @@ A game keeps running until its window is closed. Run it in the background
 with a time limit and read the output for errors; ask the user to look at
 the window.
 
-## Known problem
+## Keeping the library compilable from the command line
 
-The Quorum 14.0 command-line compiler can crash on programs that use the
-Interface or Game libraries, or `Libraries.Compute.Matrix` (in
-`Compiler:ResolveFields`, or "could not locate the package/type"). Check
-such programs in Quorum Studio, or in quorum-test's runner, instead.
+The command-line compiler finds library files from their class names, so:
+
+- Each file must declare the package of its folder, and its class must have
+  the file's name.
+- A class from the same package needs a `use` line when it appears only in
+  an `on create` block, as a return type or as a generic argument. The
+  command line doesn't look there for the files it needs, so it reports
+  "I could not locate a type named X" even though Studio builds it. Add
+  `use <package>.X`.
+
+Library errors like these show up in every program the command line
+compiles, so test a change with a small program before asking the user to
+rebuild.

@@ -92,7 +92,7 @@ quorum-language.
   against a quorum-language checkout, the quorum-language-development
   skill), and compare its output with the `.expected` file. JavaScript and
   Python results come from a full run in the runner.
-- The command-line compiler can't compile some programs that use the
-  Interface or Game libraries, or `Libraries.Compute.Matrix`. Check those
-  through the runner instead, and tell the user when a script can't be
-  checked on its own.
+- Scripts that use the Interface or Game libraries, or
+  `Libraries.Compute.Matrix`, can be checked this way too with Quorum 14.51
+  or later. Older versions can fail on them; check those through the runner
+  instead.

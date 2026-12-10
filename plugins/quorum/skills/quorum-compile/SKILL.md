@@ -79,12 +79,12 @@ Compiling writes `Build/` and `Run/` into the **current folder**.
   run it in the background with a time limit, read the output for errors,
   and tell the user to look at the window: the agent can't see it.
 
-## Known problem
+## Older versions of Quorum
 
-With the Quorum 14.0 command-line compiler, programs that use the
-Interface or Game libraries, or `Libraries.Compute.Matrix`, can fail to
-compile with a crash in `Compiler:ResolveFields` or "could not locate the
-package/type", even when the program is correct. This is a problem in
-Quorum, not in the program. Such programs can be built and run in Quorum
-Studio instead. If a newer Quorum compiles them, this section can be
-removed.
+Before Quorum 14.51, the command-line compiler could fail on correct
+programs that use the Interface or Game libraries, or
+`Libraries.Compute.Matrix`: a crash in `Compiler:ResolveFields`, or "could
+not locate the package/type". From 14.51 on, these compile and run from
+the command line. The first line `quorum` prints is its version. If an
+older version shows these errors, suggest updating Quorum, or build the
+program in Quorum Studio.
