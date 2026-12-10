@@ -1,0 +1,9 @@
+{
+  "name": "quorum",
+  "version": "0.1.0",
+  "description": "Compile and run Quorum programs with the quorum command that Quorum's installer adds.",
+  "author": { "name": "Quorum" },
+  "homepage": "https://quorumlanguage.com",
+  "repository": "https://github.com/qorf/quorum-ai",
+  "keywords": ["quorum", "compiler"]
+}

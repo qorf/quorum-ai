@@ -1,0 +1,9 @@
+{
+  "name": "quorum-test",
+  "version": "0.1.0",
+  "description": "Write, add and run tests in quorum-test, Quorum's test repository.",
+  "author": { "name": "Quorum" },
+  "homepage": "https://github.com/qorf/quorum-test",
+  "repository": "https://github.com/qorf/quorum-ai",
+  "keywords": ["quorum", "testing"]
+}

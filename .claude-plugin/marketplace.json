@@ -1,0 +1,21 @@
+{
+  "name": "quorum-ai",
+  "owner": { "name": "Quorum" },
+  "plugins": [
+    {
+      "name": "quorum",
+      "source": "./plugins/quorum",
+      "description": "Compile and run Quorum programs with the quorum command. For anyone writing Quorum."
+    },
+    {
+      "name": "quorum-language",
+      "source": "./plugins/quorum-language",
+      "description": "Test changes to Quorum's compiler and standard library in a quorum-language checkout."
+    },
+    {
+      "name": "quorum-test",
+      "source": "./plugins/quorum-test",
+      "description": "Write, add and run tests in the quorum-test repository."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "quorum-language",
+  "version": "0.1.0",
+  "description": "Test changes to Quorum's compiler, standard library and plugins in a checkout of quorum-language.",
+  "author": { "name": "Quorum" },
+  "homepage": "https://github.com/qorf/quorum-language",
+  "repository": "https://github.com/qorf/quorum-ai",
+  "keywords": ["quorum", "compiler", "standard library"]
+}
