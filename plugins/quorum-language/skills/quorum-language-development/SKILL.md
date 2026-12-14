@@ -1,9 +1,81 @@
 ---
 name: quorum-language-development
-description: Test changes to Quorum itself, in a checkout of the quorum-language repository - the standard library, its Java plugins or the compiler - by compiling test programs against the repository's library instead of the installed one. Use when working in quorum-language and asked to check, test or try a change to the library or compiler.
+description: Write and test changes to Quorum itself, in a checkout of the quorum-language repository - the standard library, its Java plugins or the compiler. Covers how library code must be written (named constants instead of magic numbers; parsers and tree walks built on double dispatch, as the compiler, JSON and XML libraries do) and how to test a change by compiling against the repository's library instead of the installed one. Use when writing, reviewing or testing library or compiler code, and whenever writing a parser, file reader or writer, or code that walks a tree of objects in Quorum.
 ---
 
-# Testing changes to quorum-language
+# Writing and testing changes to quorum-language
+
+## Writing library code
+
+### No magic numbers
+
+Give every number a name, except 0, 1, -1 and loop bounds: character codes,
+format field numbers, offsets, flags, units, sizes and limits. A comment can
+explain a name, but never replaces one. Put the names in a constants class,
+as the library does (`Libraries/Interface/Forms/FormConstants.quorum`,
+`Libraries/Web/Styles/StyleSheetConstants.quorum`):
+
+```quorum
+shared class FormConstants
+    public constant integer SMALL_FONT_SIZE = 14
+end
+```
+
+Constants are reached through an instance (`FormConstants constants`, then
+`constants:SMALL_FONT_SIZE`). Make shared values `public` and declare them
+once; a private constant copied into a second class is a magic number in
+disguise. Style choices that a program might want to change (sizes,
+spacing) belong in a settings object with defaults, not in constants.
+
+### Parsing and tree walks use double dispatch
+
+Any parsing, and any code that walks a tree of objects (a parse tree, a
+document, markup), uses double dispatch: each node calls back a listener
+with itself, and the listener has one action per kind of node. Never write
+a chain like `if node is Heading ... elseif node is Paragraph ...` with
+casts, or `if kind = HEADING ... elseif ...`. Follow the library's own
+examples:
+
+- **The compiler:** each context class calls the listener with itself, for
+  example `listener:EnterAccessModifier(me)` in
+  `Libraries/Language/Compile/Context/AccessModifierContext.quorum`.
+  `Libraries/Language/Compile/QuorumSourceListener.quorum` has an Enter and
+  an Exit action for every kind of node, doing nothing by default, and
+  `QuorumBytecodeListener` overrides the ones it needs.
+- **JSON:** `Libraries/Data/Formats/JavaScriptObjectNotationListener.quorum`
+  and `JavaScriptObjectNotationDefaultListener.quorum` (`EnterObject`,
+  `EnterArray`, ...).
+- **XML:** `MarkupListener`, used by
+  `Libraries/Data/Formats/ExtensibleMarkupReader.quorum`.
+
+The shape:
+
+```quorum
+class DocumentListener
+    action EnterHeading(Heading heading) returns boolean
+        return true      // true: walk into the node's children
+    end
+    action ExitHeading(Heading heading)
+    end
+end
+
+class Heading is DocumentNode
+    action Walk(DocumentListener listener)
+        if listener:EnterHeading(me)
+            WalkChildren(listener)
+        end
+        listener:ExitHeading(me)
+    end
+end
+```
+
+Use named actions (`EnterHeading`, `EnterParagraph`) rather than one
+overloaded `Visit`, as the compiler does. Each writer, checker or converter
+is then a listener that overrides only what it needs, and rules about the
+nodes (limits, defaults, numbering) live once in the node classes instead
+of in every walker.
+
+## Testing a change
 
 The installed `quorum` command (see the quorum-compile skill in the
 `quorum` plugin for its basics) compiles against the **installed** release.

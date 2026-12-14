@@ -1,0 +1,292 @@
+use Libraries.Containers.Array
+use Libraries.System.File
+use Libraries.System.Process
+use Libraries.System.SystemHelper
+
+/*
+    TEMPLATE from the quorum-test skill. Copy it to the project's
+    SourceCode/Runners folder and change the two AddSources lines in Main to the folders of the
+    project's own classes. Never add the project's main file: each script
+    is the program's main file.
+
+    Runs the project's script tests one after another, the way quorum-test
+    does, but outside it (so they can move to quorum-test later unchanged).
+
+    A script test is Tests/Scripts/<Area>/Pass/<Name>.quorum and
+    <Name>.expected. The script prints one self-describing line per case;
+    the .expected file holds the correct lines (the documented behavior, not
+    today's). For each script, in order, this program:
+
+    1. compiles it with the project's library classes (SourceCode/Libraries)
+       and shared test classes (Tests/Support), in Tests/Output, as
+       Run/<Name>.jar;
+    2. runs the jar in Tests/Output/Run, so a script reads its fake data
+       from ../../Fixtures/... and writes files to ../<Area>/;
+    3. compares its output with the .expected file line by line, ignoring
+       carriage returns and a final line ending.
+
+    It prints PASS or FAIL for each script and a summary, and writes
+    Tests/Output/Result.txt and Tests/Output/Fail.txt (with
+    "Line N: got '...', expected '...'" for each difference).
+
+    Put it in SourceCode/Runners: Quorum Studio builds only files under
+    SourceCode, so a main file elsewhere has no Main action to start. Run it
+    in Studio by making SourceCode/Runners/RunTests.quorum the project's
+    main file, or from anywhere inside the project:
+        /Library/Quorum/bin/quorum -run SourceCode/Runners/RunTests.quorum
+
+    Scripts that open a window (games) need the display awake. A script that
+    hasn't finished after TIME_LIMIT milliseconds is stopped and fails.
+    This runner uses the macOS install of Quorum (the QUORUM and JAVA paths).
+*/
+class RunTests
+    constant text QUORUM = "/Library/Quorum/bin/quorum"
+    constant text JAVA = "/Library/Quorum/Java/jdk/Contents/Home/bin/java"
+    constant integer TIME_LIMIT = 180000
+    constant integer POLL = 200
+
+    File project = undefined
+    Array<text> libraryFiles
+    text lineFeed = ""
+    text results = ""
+    text failures = ""
+    integer passed = 0
+    integer failed = 0
+    boolean timedOut = false
+
+    action Main
+        lineFeed = lineFeed:GetLineFeed()
+        project = FindProject()
+        if project = undefined
+            output "Run this from inside the project: no folder above here has Tests/Scripts."
+            return now
+        end
+        File outputFolder = Child(project, "Tests/Output")
+        outputFolder:CreateDirectories()
+        Child(outputFolder, "Run"):CreateDirectories()
+
+        AddSources(Child(project, "SourceCode/Libraries"), "../../SourceCode/Libraries")
+        AddSources(Child(project, "Tests/Support"), "../Support")
+        libraryFiles:Sort()
+
+        Array<text> scripts = FindScripts()
+        output "Running " + scripts:GetSize() + " script tests"
+        integer i = 0
+        repeat while i < scripts:GetSize()
+            RunScript(scripts:Get(i))
+            i = i + 1
+        end
+
+        text summary = "Passed: " + passed + " of " + (passed + failed)
+        output summary
+        Child(outputFolder, "Result.txt"):Write(results + summary + lineFeed)
+        Child(outputFolder, "Fail.txt"):Write(failures)
+        output "Details: Tests/Output/Result.txt and Tests/Output/Fail.txt"
+    end
+
+    // The nearest folder, from the working folder up, that has Tests/Scripts.
+    action FindProject returns File
+        File here
+        here:SetAbsolutePath(here:GetWorkingDirectory())
+        repeat while here not= undefined
+            if Child(here, "Tests/Scripts"):Exists()
+                return here
+            end
+            here = here:GetParentDirectory()
+        end
+        return undefined
+    end
+
+    action Child(File folder, text path) returns File
+        File child
+        child:SetAbsolutePath(folder:GetAbsolutePath() + "/" + path)
+        return child
+    end
+
+    // Adds every .quorum file in a folder and its subfolders, as a path from Tests/Output.
+    action AddSources(File folder, text relative)
+        Array<File> listing = folder:GetDirectoryListing()
+        integer i = 0
+        repeat while i < listing:GetSize()
+            File entry = listing:Get(i)
+            text name = entry:GetFileName()
+            if entry:IsDirectory()
+                AddSources(entry, relative + "/" + name)
+            elseif name:EndsWith(".quorum")
+                libraryFiles:Add(relative + "/" + name)
+            end
+            i = i + 1
+        end
+    end
+
+    // Every Tests/Scripts/<Area>/Pass/<Name>.quorum, as Area/Name, sorted.
+    action FindScripts returns Array<text>
+        Array<text> scripts
+        Array<File> areas = Child(project, "Tests/Scripts"):GetDirectoryListing()
+        integer i = 0
+        repeat while i < areas:GetSize()
+            File area = areas:Get(i)
+            File pass = Child(area, "Pass")
+            if area:IsDirectory() and pass:Exists()
+                Array<File> files = pass:GetDirectoryListing()
+                integer j = 0
+                repeat while j < files:GetSize()
+                    text name = files:Get(j):GetFileName()
+                    if name:EndsWith(".quorum")
+                        scripts:Add(area:GetFileName() + "/" + name:GetSubtext(0, name:GetSize() - 7))
+                    end
+                    j = j + 1
+                end
+            end
+            i = i + 1
+        end
+        scripts:Sort()
+        return scripts
+    end
+
+    action RunScript(text script)
+        integer slash = script:IndexOf("/")
+        text area = script:GetSubtext(0, slash)
+        text name = script:GetSubtext(slash + 1)
+        text source = "../Scripts/" + area + "/Pass/" + name + ".quorum"
+        File outputFolder = Child(project, "Tests/Output")
+        Child(outputFolder, area):CreateDirectories()
+
+        Array<text> flags
+        flags:Add("-name")
+        flags:Add(name)
+        flags:Add("-compile")
+        flags:Add(source)
+        integer i = 0
+        repeat while i < libraryFiles:GetSize()
+            flags:Add(libraryFiles:Get(i))
+            i = i + 1
+        end
+        text built = RunProgram(QUORUM, flags, outputFolder, name + ".compile")
+        if timedOut or not built:Contains("Build Successful")
+            Fail(script, "it didn't compile:" + lineFeed + built)
+            return now
+        end
+
+        Array<text> runFlags
+        runFlags:Add("-XstartOnFirstThread")
+        runFlags:Add("-Dstdout.encoding=UTF-8")
+        runFlags:Add("-Dstderr.encoding=UTF-8")
+        runFlags:Add("-jar")
+        runFlags:Add(name + ".jar")
+        text got = RunProgram(JAVA, runFlags, Child(outputFolder, "Run"), name + ".run")
+        if timedOut
+            Fail(script, "it didn't finish within " + (TIME_LIMIT / 1000) + " seconds")
+            return now
+        end
+
+        File expectedFile = Child(project, "Tests/Scripts/" + area + "/Pass/" + name + ".expected")
+        text expected = "(no .expected file)"
+        if expectedFile:Exists()
+            expected = expectedFile:Read()
+        end
+        text differences = Compare(Lines(got), Lines(expected))
+        if differences:IsEmpty()
+            passed = passed + 1
+            output "PASS " + script
+            results = results + "PASS " + script + lineFeed
+        else
+            File errors = Child(outputFolder, name + ".run.errors")
+            text errorText = ""
+            if errors:Exists()
+                errorText = errors:Read()
+            end
+            if not errorText:IsEmpty()
+                differences = differences + "Standard error:" + lineFeed + errorText
+            end
+            Fail(script, differences)
+        end
+    end
+
+    action Fail(text script, text why)
+        failed = failed + 1
+        output "FAIL " + script
+        results = results + "FAIL " + script + lineFeed
+        failures = failures + "FAIL " + script + lineFeed + why + lineFeed
+    end
+
+    /*
+        Runs a program in a folder and returns what it printed. If it runs
+        longer than TIME_LIMIT, it is stopped and timedOut is set. Standard output goes to
+        Tests/Output/<log>.output and standard error to <log>.errors.
+    */
+    action RunProgram(text program, Array<text> flags, File folder, text log) returns text
+        File outputFolder = Child(project, "Tests/Output")
+        File out = Child(outputFolder, log + ".output")
+        File errors = Child(outputFolder, log + ".errors")
+        Process process
+        process:SetName(program)
+        process:SetParameters(flags)
+        process:SetDirectory(folder)
+        process:SetOutputFile(out)
+        process:SetErrorFile(errors)
+        timedOut = false
+        process:RunWithoutWaiting()
+        SystemHelper helper
+        integer waited = 0
+        repeat while process:IsAlive() and waited < TIME_LIMIT
+            helper:Sleep(POLL)
+            waited = waited + POLL
+        end
+        if process:IsAlive()
+            process:Cancel()
+            timedOut = true
+            return ""
+        end
+        if out:Exists()
+            return out:Read()
+        end
+        return ""
+    end
+
+    // Splits output into lines, ignoring carriage returns and a final line ending.
+    action Lines(text value) returns Array<text>
+        Array<text> lines
+        text carriageReturn = ""
+        carriageReturn = carriageReturn:GetCarriageReturn()
+        text clean = value:Replace(carriageReturn, "")
+        integer start = 0
+        integer i = 0
+        repeat while i < clean:GetSize()
+            if clean:GetCharacter(i) = lineFeed
+                lines:Add(clean:GetSubtext(start, i))
+                start = i + 1
+            end
+            i = i + 1
+        end
+        if start < clean:GetSize()
+            lines:Add(clean:GetSubtext(start))
+        end
+        return lines
+    end
+
+    // Returns one "Line N: got '...', expected '...'" line per difference.
+    action Compare(Array<text> got, Array<text> expected) returns text
+        text result = ""
+        integer count = got:GetSize()
+        if expected:GetSize() > count
+            count = expected:GetSize()
+        end
+        integer i = 0
+        repeat while i < count
+            text gotLine = "(nothing)"
+            text expectedLine = "(nothing)"
+            if i < got:GetSize()
+                gotLine = got:Get(i)
+            end
+            if i < expected:GetSize()
+                expectedLine = expected:Get(i)
+            end
+            if gotLine not= expectedLine
+                result = result + "Line " + (i + 1) + ": got '" + gotLine + "', expected '" + expectedLine + "'" + lineFeed
+            end
+            i = i + 1
+        end
+        return result
+    end
+end

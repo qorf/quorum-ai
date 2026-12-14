@@ -1,9 +1,18 @@
 ---
 name: quorum-test
-description: How the quorum-test repository is laid out, how to add tests and testers to it, which back ends (bytecode, JavaScript on Node.js, Python) a test runs on, and how to run it. Use when asked to write, add, move or run Quorum tests, or to plan tests for Quorum's language or standard library.
+description: How Quorum tests are always written, in quorum-test or in any other Quorum project (script tests with .expected files, run in sequence by a runner); how the quorum-test repository is laid out, how to add tests and testers to it, which back ends (bytecode, JavaScript on Node.js, Python) a test runs on, and how to run it. Use when asked to write, add, move or run Quorum tests anywhere, including failing tests for known bugs, or to plan tests for Quorum's language or standard library.
 ---
 
 # quorum-test
+
+**Every Quorum test is written the same way,** whether it lives in
+quorum-test or in another project: a script test (a program that prints one
+line per case, and an `.expected` file with the correct lines), run by a
+runner that compiles each script, runs it, and compares line by line. Don't
+write tests that count their own passes and failures, shell scripts that
+grep output, or one-off check programs. A test written this way can move
+into quorum-test later unchanged. "Tests outside quorum-test" below says how
+to run them in another project.
 
 quorum-test (github.com/qorf/quorum-test) holds the tests for the Quorum
 language and its standard library. The project is the `QuorumTest` folder
@@ -96,3 +105,62 @@ quorum-language.
   `Libraries.Compute.Matrix`, can be checked this way too with Quorum 14.51
   or later. Older versions can fail on them; check those through the runner
   instead.
+
+## Tests outside quorum-test
+
+A project that isn't ready to move its tests into quorum-test (a library
+being written, for example) keeps them in the same shape and runs them with
+its own Quorum runner:
+
+| Path (in the project) | What |
+|---|---|
+| `Tests/Scripts/<Area>/Pass/<Name>.quorum` and `<Name>.expected` | script tests, written exactly as for quorum-test |
+| `Tests/Scripts/<Area>/<Other>/...` | scripts the runner doesn't run, such as ones that need a browser |
+| `Tests/Fixtures/...` | data files the scripts read, made for the tests |
+| `SourceCode/Runners/RunTests.quorum` | the runner, under `SourceCode` because Quorum Studio builds only files there: [RunTests.quorum](RunTests.quorum), beside this skill, is a template |
+| `Tests/Output/` | made by runs, and git-ignored: the build, `Run/`, `Result.txt`, `Fail.txt`, and files the scripts write |
+
+- **The runner is a Quorum program**, not a shell script. For each
+  `Pass` script in turn, it:
+  - compiles the script with the project's library sources into
+    `Tests/Output` as `Run/<Name>.jar`, using `-name <Name> -compile`, so
+    the library is copied into `Run/` once;
+  - runs it in `Tests/Output/Run` with a time limit;
+  - compares the output with `.expected` the way quorum-test's
+    `ScriptCheck` does (carriage returns and a final line ending are
+    ignored).
+
+  It prints `PASS` or `FAIL` for each script and a summary, and writes
+  `Result.txt` and `Fail.txt` with `Line N: got '...', expected '...'`.
+  Run it in Quorum Studio by making it the project's main file, or with
+  `quorum -run SourceCode/Runners/RunTests.quorum` from anywhere in the
+  project. A runner outside `SourceCode` can't run from Studio: Studio
+  doesn't build it, and says the starting file "does not have an action
+  named Main".
+- **Name each runner's class after its file** (`class RunTests`), never
+  `Main`. Studio builds the runner with all the project's sources, and a
+  second `Main` (such as a class-less `SourceCode/Main.quorum`) hides it:
+  Studio then says the starting file "does not have an action named Main",
+  and the command-line compiler stops with "The object being referenced is
+  undefined." Scripts can stay `class Main`, since each is built alone.
+- **Paths in scripts are relative to the run folder,** as in quorum-test
+  (`../../Data/...` there). Read fixtures from `../../Fixtures/...` and write
+  to `../<Area>/`, never to absolute paths.
+- **Game and Interface scripts** open a window, so they need the display
+  awake. They print their lines and call `Exit()`. The runner passes
+  `-XstartOnFirstThread`, which macOS needs.
+- **Failing tests for known bugs** are written the same way. The
+  `.expected` file holds the correct behavior, so the test fails until the
+  bug is fixed. Never change the fixtures or the `.expected` file to make a
+  test pass. Say this in a comment at the top of each script and in a
+  README beside the fixtures. Make fixtures from made-up data with a script
+  kept beside them, never from real documents.
+- **Browser-only checks** (the JavaScript back end in a real browser, not
+  Node) can't run in the runner. Keep the script and its `.expected` in a
+  folder other than `Pass`, and give it a small Quorum program that builds
+  it with `-javascript` and serves the folder. A page's output goes to the
+  browser console.
+- **Moving tests into quorum-test later:** copy each `Pass` script and its
+  `.expected` into `Scripts/<Area>/Pass/`, the data into `Data/<Area>/`,
+  change `../../Fixtures/` to `../../Data/<Area>/`, and add a tester.
+

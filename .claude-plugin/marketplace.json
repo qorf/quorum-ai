@@ -10,12 +10,12 @@
     {
       "name": "quorum-language",
       "source": "./plugins/quorum-language",
-      "description": "Test changes to Quorum's compiler and standard library in a quorum-language checkout."
+      "description": "Write and test changes to Quorum's compiler and standard library in a quorum-language checkout."
     },
     {
       "name": "quorum-test",
       "source": "./plugins/quorum-test",
-      "description": "Write, add and run tests in the quorum-test repository."
+      "description": "Write and run Quorum tests, in the quorum-test repository or in any Quorum project."
     }
   ]
 }
