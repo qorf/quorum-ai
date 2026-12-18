@@ -1,6 +1,6 @@
 ---
 name: quorum-clean-code
-description: The clean-code rules Quorum's standard library is held to - names that say what the code does, and no magic numbers, magic text or magic data. Use when writing, changing or reviewing any code for the Quorum standard library, its plugins or the compiler, before calling library code finished, and when asked to clean up, refactor or review Quorum code. Read it together with quorum-language-development, which covers constants classes, double dispatch and testing.
+description: The clean-code rules Quorum's standard library is held to - names that say what the code does, no magic numbers, magic text or magic data, and plain-English comments with examples for the people using each class and action. Use when writing, changing or reviewing any code for the Quorum standard library, its plugins or the compiler, before calling library code finished, and when asked to clean up, refactor or review Quorum code. Read it together with quorum-language-development, which covers constants classes, double dispatch and testing.
 ---
 
 # Clean code in Quorum's standard library
@@ -178,12 +178,75 @@ each script with its direction, and test it by name rather than by range.
   `if item is VectorText` followed by a cast is double dispatch waiting to
   happen (see quorum-language-development).
 
-## Document every action
+## Document for the person using it
+
+Comments are written for someone using the class, not for whoever wrote
+it. Write in plain English, at an 8th grade reading level where the
+subject allows. Short sentences and everyday words; explain a technical
+term the first time it appears, or leave it out.
+
+Never put the history of the work in a comment: no plan or step names
+(such as "C7" or "step 2"), no "added for", "renamed from", "moved from"
+or "fixed in", no session or reviewer notes. They mean nothing to a reader
+of the library. The same goes for how a file was produced: if a class is
+generated, say so in one line at the end of its comment, never first.
+
+### Every class
+
+Every class has a multi-line `/* */` comment above it that says:
+
+- what the class is for and how to use it as a whole, in plain words;
+- at least one `Attribute: Example` showing a complete, typical use, with
+  its `use` lines, that compiles as written.
+
+```quorum
+/*
+    WebLocations checks and joins the locations of files on a website,
+    such as "tutorials/start.html". A location always stays inside the
+    site: it never starts with a slash and never climbs out of its folder
+    with "..". Use it whenever a page links to another file, so every link
+    is written the same way.
+
+    Attribute: Example
+    use Libraries.Web.WebLocations
+    WebLocations locations
+    locations:Check("tutorials/start.html")
+    output locations:Join("html", "tutorials/start.html")
+*/
+```
+
+### Every action
 
 Every action, private ones included, has a multi-line `/* */` comment
-saying what it does, with an `Attribute: Parameter` line for each
-parameter and an `Attribute: Returns` line if it returns a value. When you
-move or reuse a comment, check the action it came from still has one.
+with:
+
+- a description of what it does (not how it does it, or why it was
+  written);
+- an `Attribute: Parameter` line for each parameter;
+- an `Attribute: Returns` line if it returns a value;
+- an `Attribute: Example` showing it in use. Simple getters and setters
+  may leave the example out, and so may private actions: a program can't
+  call them, so an example of one couldn't compile. They still need their
+  description and Attribute lines.
+
+```quorum
+/*
+    Splits the text at every place the delimiter appears and returns the
+    pieces, without the delimiter.
+
+    Attribute: Parameter delimiter The text to split at, such as ",".
+    Attribute: Returns The pieces, in order.
+
+    Attribute: Example
+    use Libraries.Containers.Array
+    text fruits = "apple,pear,plum"
+    Array<text> pieces = fruits:Split(",")
+    output pieces:Get(1)
+*/
+```
+
+When you move or reuse a comment, check the action it came from still has
+one.
 
 ## Checking a change
 
@@ -194,6 +257,10 @@ heading above:
 2. Is there any number other than 0, 1, -1 or a loop bound without a name?
    Any encoded string, format text or private copy of a constant?
 3. Is any block written twice, or any value worked out twice?
-4. Does every action have its comment and Attribute lines?
+4. Does every class have a plain-English comment on how to use it, with
+   an `Attribute: Example`? Does every action have its description,
+   Parameter and Returns lines, and an example unless it is a simple
+   getter or setter or private? Is every comment free of plan names, history and
+   generation details up front?
 
 Fix what you find before handing the work over, not after the review.
