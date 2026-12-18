@@ -1,7 +1,7 @@
 {
   "name": "quorum-language",
-  "version": "0.2.0",
-  "description": "Write and test changes to Quorum's compiler, standard library and plugins in a checkout of quorum-language: named constants, double dispatch for parsing, and testing against the checkout's library.",
+  "version": "0.3.0",
+  "description": "Write and test changes to Quorum's compiler, standard library and plugins in a checkout of quorum-language: named constants, names that say what the code does, no magic numbers or data, double dispatch for parsing, and testing against the checkout's library.",
   "author": { "name": "Quorum" },
   "homepage": "https://github.com/qorf/quorum-language",
   "repository": "https://github.com/qorf/quorum-ai",

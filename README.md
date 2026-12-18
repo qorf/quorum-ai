@@ -10,6 +10,7 @@ plugins that you add once, then install the plugins you need.
 |---|---|---|
 | `quorum` | anyone writing Quorum programs | **quorum-compile**: compile and run programs with the `quorum` command, read errors, and make JavaScript or Python versions |
 | `quorum-language` | people changing Quorum's compiler or standard library | **quorum-language-development**: how library code is written (named constants, double dispatch for parsing) and how to test changes in a quorum-language checkout against its own library |
+| | | **quorum-clean-code**: the clean-code rules library code is held to: names that say what the code does, and no magic numbers, text or data |
 | `quorum-test` | people writing Quorum's tests | **quorum-test**: how every Quorum test is written (script tests and `.expected` files), the layout of quorum-test, adding tests and testers, back ends, running the suite, and running the same tests in another project with a Quorum runner |
 
 ## Installing
